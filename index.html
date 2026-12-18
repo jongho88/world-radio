@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-title" content="세계 라디오">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>세계 라디오</title>
+<!-- iOS 10 사파리용: ES5 문법만 사용.
+     apple-mobile-web-app-capable 은 일부러 넣지 않음
+     (넣으면 화면을 끄거나 홈으로 나갈 때 소리가 끊김) -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#dde4de;color:#15241f;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;padding-bottom:124px;word-break:keep-all}
+button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;text-align:left;cursor:pointer;touch-action:manipulation;border-radius:0}
+button:focus{outline:none}
+.kbd button:focus{outline:3px solid #d8371f;outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+
+/* 다이얼: 옛 라디오 유리판처럼 나라 이름이 눈금 위에 적혀 있다 */
+.dial{background:#0f2e29;color:#f0d88a}
+.dial .wrap{padding-top:18px}
+h1{font-size:19px;font-weight:600;margin:0 0 8px;color:#cfdcd2}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.band{position:relative;display:flex;min-width:700px}
+.band button{flex:1 1 0;text-align:center;padding:12px 2px 30px;font-size:20px;font-weight:600;color:#b9a869;white-space:nowrap}
+.band button[aria-pressed=true]{color:#ffe9a3}
+.ticks{position:absolute;left:0;right:0;bottom:0;height:20px;pointer-events:none;background-image:repeating-linear-gradient(90deg,#6f7f5f 0,#6f7f5f 1px,transparent 1px,transparent 12px)}
+.needle{position:absolute;bottom:0;left:0;width:4px;height:30px;margin-left:-2px;background:#ff4a2e;pointer-events:none;transition:left .35s ease-out}
+
+.list{display:flex;flex-wrap:wrap;margin:0 -8px;padding-top:18px}
+.cell{width:50%;padding:0 8px 16px;display:flex}
+.card{flex:1;display:flex;background:#f7faf7;border-radius:6px;min-width:0}
+.card.on{background:#0f2e29;color:#f4f7f2}
+.go{flex:1;align-self:flex-start;min-width:0;padding:16px 4px 18px 18px}
+.nm{display:block;font-size:22px;font-weight:700;line-height:1.25}
+.sub{display:block;font-size:15px;margin-top:4px;color:#48635a}
+.ds{display:block;font-size:17px;line-height:1.5;margin-top:8px}
+.bad{display:block;font-size:15px;margin-top:8px;color:#b32c17}
+.on .sub{color:#f0d88a}.on .bad{color:#ffab9c}
+.star{flex:none;width:60px;text-align:center;font-size:30px;line-height:1;color:#8da198;align-self:flex-start;padding:15px 0 20px}
+.star[aria-pressed=true]{color:#d8371f}
+.on .star[aria-pressed=true]{color:#ffd45e}
+.empty{font-size:19px;line-height:1.6;padding:30px 8px}
+
+.bar{position:fixed;left:0;right:0;bottom:0;background:#f7faf7;border-top:3px solid #0f2e29}
+.bar .wrap{display:flex;align-items:center;height:104px}
+.now{flex:1;min-width:0;padding-right:16px}
+.now b{display:block;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now span{display:block;font-size:17px;line-height:1.35;margin-top:4px;color:#48635a}
+.now span.err{color:#b32c17}
+#pp{flex:none;width:132px;height:68px;border-radius:34px;background:#d8371f;color:#fff;text-align:center;font-size:21px;font-weight:700}
+#pp[disabled]{background:#9fb0a7}
+@media (max-width:640px){.cell{width:100%}.bar .wrap{height:96px}#pp{width:96px;height:60px}.now b{font-size:19px}.now span{font-size:15px}}
+@media (prefers-reduced-motion:reduce){.needle{transition:none}}
+</style>
+</head>
+<body>
+<div class="dial"><div class="wrap">
+  <h1>세계 라디오</h1>
+  <div class="scroll" id="scroll"><div class="band" id="band"></div></div>
+</div></div>
+<div class="wrap"><div class="list" id="list"></div></div>
+<div class="bar"><div class="wrap">
+  <div class="now"><b id="nowName">방송을 골라 주세요</b><span id="nowState" aria-live="polite">방송 이름을 누르면 바로 나와요</span></div>
+  <button id="pp" type="button" disabled>듣기</button>
+</div></div>
+<audio id="au" preload="none"></audio>
+<script>
+(function(){
+'use strict';
+/* [id, 이름, 도시·주파수·언어, 설명, 주소]  ← 방송을 더하거나 고칠 때는 여기만 바꾸면 됩니다 */
+var DATA=[
+{k:'kr',n:'한국',s:[
+['cbsm','CBS 음악FM','서울 93.9 · 한국어','가요와 팝을 편안하게 들려주는 음악 방송. 말보다 노래가 많아요.','https://m-aac.cbs.co.kr/mweb_cbs939/_definst_/cbs939.stream/playlist.m3u8'],
+['cbs','CBS 표준FM','서울 98.1 · 한국어','뉴스와 시사 대담, 기독교 프로그램을 함께 하는 방송.','https://m-aac.cbs.co.kr/mweb_cbs981/_definst_/cbs981.stream/playlist.m3u8'],
+['joy','CBS JOY4U','인터넷 · 한국어','찬양과 CCM을 들려주는 기독교 음악 방송.','https://m-aac.cbs.co.kr/mweb_cbscmc/_definst_/cbscmc.stream/playlist.m3u8'],
+['ytn','YTN 라디오','서울 94.5 · 한국어','한국 소식을 바로 듣는 뉴스 전문 방송.','https://radiolive.ytn.co.kr/radio/_definst_/20211118_fmlive/playlist.m3u8'],
+['ebs','EBS FM','서울 104.5 · 한국어','외국어 강좌와 책 이야기가 나오는 교육 방송.','https://ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m/playlist.m3u8'],
+['tbs','TBS FM','서울 95.1 · 한국어','서울 교통과 생활 정보, 음악을 전하는 방송.','https://cdnfm.tbs.seoul.kr/tbs/_definst_/tbs_fm_web_360.smil/playlist.m3u8'],
+['gugak','국악방송','서울 99.1 · 한국어','판소리, 민요, 가야금 등 우리 전통 음악 방송.','https://mgugaklive.nowcdn.co.kr/gugakradio/gugakradio.stream/playlist.m3u8'],
+['bbs','BBS 불교방송','서울 101.9 · 한국어','법문과 명상, 교양 이야기를 전하는 불교 방송.','https://bbslive.clouducs.com/bbsradio-mlive/radio.stream/playlist.m3u8']]},
+{k:'us',n:'미국',s:[
+['npr','NPR','전국 · 영어','미국 공영 라디오. 뉴스와 깊이 있는 이야기를 차분하게 전해요.','https://npr-ice.streamguys1.com/live.mp3'],
+['wnyc','WNYC','뉴욕 93.9 · 영어','뉴욕 공영 방송. 뉴욕 소식과 시사 대담이 중심이에요.','https://fm939.wnyc.org/wnycfm'],
+['wqxr','WQXR','뉴욕 105.9 · 영어','뉴욕의 클래식 음악 전문 방송.','https://stream.wqxr.org/wqxr'],
+['wbgo','WBGO','뉴저지 뉴어크 88.3 · 영어','뉴저지에서 보내는 재즈 전문 방송.','https://ais-sa8.cdnstream1.com/3629_128.mp3'],
+['wwoz','WWOZ','뉴올리언스 90.7 · 영어','재즈의 고향 뉴올리언스의 재즈와 블루스.','https://www.wwoz.org/listen/hi'],
+['kexp','KEXP','시애틀 90.3 · 영어','인디와 록을 중심으로 새 음악을 소개하는 방송.','https://kexp.streamguys1.com/kexp160.aac'],
+['soma','SomaFM Groove Salad','샌프란시스코, 인터넷 · 영어','잔잔한 전자 음악. 일하거나 쉴 때 틀어 놓기 좋아요.','https://ice4.somafm.com/groovesalad-128-mp3']]},
+{k:'jp',n:'일본',s:[
+['nhk','NHK 월드 라디오 일본','도쿄 · 일본어 등','일본 공영 방송 NHK가 해외로 보내는 방송. 뉴스와 교양.','https://masterpl.hls.nhkworld.jp/hls/r1/live/master.m3u8'],
+['seta','FM 세타가야','도쿄 83.4 · 일본어','도쿄 세타가야구의 동네 방송. 지역 소식과 음악.','https://fmsetagaya834.out.airtime.pro/fmsetagaya834_a'],
+['city','BOX 재팬 시티팝','인터넷 · 음악','시티팝과 편안한 일본 노래를 이어서 들려줘요.','https://play.streamafrica.net/japancitypop'],
+['moe','LISTEN.moe','인터넷 · 음악','애니메이션 노래와 제이팝이 하루 종일 나와요.','https://listen.moe/fallback'],
+['ashiya','아시야 라디오','아시야, 인터넷 · 일본어','아시야 이름을 내건 작은 인터넷 방송.','https://s3.radio.co/sc8d895604/listen'],
+['radicro','레디크로 (RadiCro)','인터넷 · 일본어','일본의 인터넷 라디오 방송국.','https://radicrojapan.out.airtime.pro/radicrojapan_a']]},
+{k:'mx',n:'멕시코',s:[
+['mejor','La Mejor','멕시코시티 97.7 · 스페인어','그루페라, 노르테뇨, 란체라 같은 흥겨운 멕시코 대중음악.','https://playerservices.streamtheworld.com/api/livestream-redirect/XERCFM_SC'],
+['xeb','La B Grande','멕시코시티 1220 AM · 스페인어','1940~70년대 추억의 스페인어 노래를 들려주는 공영 방송.','https://s2.mexside.net/8024/stream'],
+['horiz','Horizonte','멕시코시티 107.9 · 스페인어','멕시코 공영 재즈 전문 방송.','https://s2.mexside.net/8014/stream'],
+['m710','Radio 710','멕시코시티 710 AM · 스페인어','멕시코 음악만 트는 공영 방송.','https://s2.mexside.net/8028/stream'],
+['ciud','Ciudadana 660','멕시코시티 660 AM · 스페인어','시민들이 참여해 만드는 공영 방송.','https://s2.mexside.net/8026/stream']]},
+{k:'es',n:'스페인',s:[
+['ser','Cadena SER','마드리드 · 스페인어','스페인의 대표 종합 방송. 뉴스, 대담, 축구 중계.','https://playerservices.streamtheworld.com/api/livestream-redirect/CADENASER.mp3'],
+['dial','Cadena Dial','마드리드 · 스페인어','스페인어로 부른 노래만 골라 트는 음악 방송.','https://playerservices.streamtheworld.com/api/livestream-redirect/CADENADIAL.mp3'],
+['los40','LOS40','마드리드 · 스페인어','요즘 인기곡을 트는 젊은 음악 방송.','https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40.mp3'],
+['l40c','LOS40 Classic','마드리드 · 스페인어','지난 시절 인기 팝송을 들려주는 방송.','https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_CLASSIC.mp3'],
+['flam','Flamenco Radio','안달루시아 · 스페인어','플라멩코의 고장에서 보내는 플라멩코 전문 방송.','https://rtva-live-radio.flumotion.com/rtva/flamenco.mp3']]},
+{k:'gb',n:'영국',s:[
+['bbc','BBC 월드 서비스','런던 · 영어','세계 소식을 24시간 전하는 BBC 국제 방송.','https://stream.live.vc.bbcmedia.co.uk/bbc_world_service'],
+['cfm','Classic FM','런던 · 영어','귀에 익은 클래식을 쉽게 소개하는 방송.','https://media-ice.musicradio.com/ClassicFMMP3']]},
+{k:'it',n:'이탈리아',s:[
+['rit','Radio Italia','밀라노 · 이탈리아어','이탈리아 노래만 트는 음악 방송.','https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/stream01/streamPlaylist.m3u8'],
+['r105','Radio 105','밀라노 · 이탈리아어','팝과 록, 유쾌한 수다가 있는 방송.','https://icecast.unitedradio.it/Radio105.mp3']]},
+{k:'ch',n:'스위스',s:[
+['rsj','Radio Swiss Jazz','스위스 · 음악','말이 거의 없이 재즈와 블루스, 소울만 이어져요.','https://stream.srg-ssr.ch/m/rsj/mp3_128'],
+['rsc','Radio Swiss Classic','스위스 · 음악','말이 거의 없이 클래식만 이어지는 방송.','https://stream.srg-ssr.ch/m/rsc_de/mp3_128']]}
+];
+function $(i){return document.getElementById(i)}
+function get(k,d){try{var v=localStorage.getItem('wr.'+k);return v?JSON.parse(v):d}catch(e){return d}}
+function set(k,v){try{localStorage.setItem('wr.'+k,JSON.stringify(v))}catch(e){}}
+var byId={},i,j,TABS=[{k:'fav',n:'★ 즐겨찾기'}];
+for(i=0;i<DATA.length;i++){TABS.push(DATA[i]);for(j=0;j<DATA[i].s.length;j++)byId[DATA[i].s[j][0]]={c:DATA[i],d:DATA[i].s[j]}}
+var fav=get('fav',[]).filter(function(x){return byId[x]});
+var tab=get('tab',fav.length?'fav':'kr'),cur=byId[get('last','')]?get('last',''):null;
+var au=$('au'),want=false,bad={},timer=null,tries=0,seq=0,live=false,pos=0;
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(t==='button')e.type='button';return e}
+
+function drawBand(){
+  var b=$('band');b.innerHTML='';
+  TABS.forEach(function(t){
+    var e=el('button','',t.n);e.setAttribute('aria-pressed',t.k===tab?'true':'false');e.setAttribute('data-k',t.k);
+    e.onclick=function(){tab=t.k;set('tab',tab);marks();drawList();window.scrollTo(0,0)};b.appendChild(e)});
+  b.appendChild(el('div','ticks'));var n=el('div','needle');n.id='needle';b.appendChild(n);marks();
+}
+function marks(){
+  var bs=$('band').getElementsByTagName('button'),k,on;
+  for(k=0;k<bs.length;k++){on=bs[k].getAttribute('data-k')===tab;bs[k].setAttribute('aria-pressed',on?'true':'false');
+    if(on){$('needle').style.left=(bs[k].offsetLeft+bs[k].offsetWidth/2)+'px';
+      var s=$('scroll');if(s.scrollWidth>s.clientWidth)s.scrollLeft=bs[k].offsetLeft-s.clientWidth/2+bs[k].offsetWidth/2}}
+}
+function drawList(){
+  var L=$('list'),arr=[],k;L.innerHTML='';
+  if(tab==='fav')arr=fav.slice();else for(k=0;k<DATA.length;k++)if(DATA[k].k===tab)arr=DATA[k].s.map(function(s){return s[0]});
+  if(!arr.length){L.appendChild(el('div','empty','아직 즐겨찾기가 없어요. 나라를 고른 뒤 방송 옆의 별을 누르면 여기에 모여요.'));return}
+  arr.forEach(function(id){
+    var o=byId[id],d=o.d,cell=el('div','cell'),on=id===cur&&want,card=el('div','card'+(on?' on':'')),go=el('button','go'),st,isF=fav.indexOf(id)>=0;
+    go.appendChild(el('span','nm',d[1]));
+    go.appendChild(el('span','sub',(tab==='fav'?o.c.n+' · ':'')+d[2]));
+    go.appendChild(el('span','ds',d[3]));
+    if(bad[id])go.appendChild(el('span','bad','방금 연결되지 않았어요'));
+    go.onclick=function(){if(cur===id&&want)stop();else play(id)};
+    st=el('button','star',isF?'★':'☆');st.setAttribute('aria-pressed',isF?'true':'false');
+    st.setAttribute('aria-label',d[1]+(isF?' 즐겨찾기에서 빼기':' 즐겨찾기에 넣기'));
+    st.onclick=function(){var p=fav.indexOf(id);if(p>=0)fav.splice(p,1);else fav.push(id);set('fav',fav);drawList()};
+    card.appendChild(go);card.appendChild(st);cell.appendChild(card);L.appendChild(cell)});
+}
+function state(t,err){$('nowState').textContent=t;$('nowState').className=err?'err':''}
+function bar(){
+  var p=$('pp');p.disabled=!cur;p.textContent=want?'끄기':'듣기';
+  if(cur)$('nowName').textContent=byId[cur].d[1];
+  document.title=(want&&cur?byId[cur].d[1]+' - ':'')+'세계 라디오';
+}
+function arm(ms){clearTimeout(timer);var s=seq;timer=setTimeout(function(){if(want&&s===seq)again()},ms)}
+function open(){
+  var s=++seq,p;live=false;pos=0;
+  au.src=byId[cur].d[4];au.load();p=au.play();arm(20000);
+  if(p&&p['catch'])p['catch'](function(e){if(s!==seq||!want)return;
+    if(e&&e.name==='NotAllowedError'){stop();state('듣기를 한 번 더 눌러 주세요')}});
+}
+function play(id){cur=id;want=true;tries=0;delete bad[id];set('last',id);state('연결하는 중이에요');open();bar();drawList()}
+function halt(){want=false;seq++;clearTimeout(timer);au.pause();au.removeAttribute('src');au.load()}
+function stop(){halt();state('꺼졌어요');bar();drawList()}
+function again(){
+  if(tries<2){tries++;state('다시 연결하는 중이에요');var s=seq;clearTimeout(timer);timer=setTimeout(function(){if(want&&s===seq)open()},1500);return}
+  halt();bad[cur]=1;state('이 방송은 지금 연결되지 않아요. 다른 방송을 골라 주세요.',true);bar();drawList();
+}
+function ok(){if(want&&!au.paused){clearTimeout(timer);tries=0;live=true;state('지금 나오고 있어요')}}
+au.addEventListener('playing',ok);
+au.addEventListener('timeupdate',function(){if(!live&&au.currentTime>0&&au.currentTime!==pos)ok();pos=au.currentTime});
+au.addEventListener('waiting',function(){if(want){live=false;state('소리를 받아오는 중이에요');arm(20000)}});
+au.addEventListener('error',function(){if(want&&au.getAttribute('src'))again()});
+au.addEventListener('ended',function(){if(want)again()});
+/* 전화나 다른 앱 때문에 멈춘 경우 버튼 표시를 맞춘다 */
+au.addEventListener('pause',function(){if(want&&!au.ended&&!au.error){var s=seq;setTimeout(function(){if(want&&s===seq&&au.paused&&!au.error){stop()}},1200)}});
+$('pp').onclick=function(){if(!cur)return;if(want)stop();else play(cur)};
+document.addEventListener('keydown',function(e){if(e.keyCode===9)document.documentElement.className='kbd'});
+window.addEventListener('resize',marks);
+if(!TABS.some(function(t){return t.k===tab}))tab='kr';
+drawBand();drawList();bar();if(cur)state('듣기를 누르면 지난번 방송이 나와요');
+})();
+</script>
+</body>
+</html>
