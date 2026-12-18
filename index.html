@@ -58,6 +58,26 @@ h2{font-size:19px;margin:26px 0 4px}
 #mine{padding-top:10px}
 .th{flex:none;width:168px;height:94px;margin:14px 0 14px 14px;background:#0f2e29 center/cover no-repeat;border-radius:4px}
 .del{flex:none;padding:16px;font-size:16px;color:#48635a;align-self:flex-start}
+/* 시계: 초침 대신 다이얼 바늘이 눈금 위를 1분에 한 번 지나간다 */
+body.night{background:#0f2e29;color:#f4e7b8}
+#clock{padding-top:6px}
+.date{font-size:34px;font-weight:600;margin:0;color:#cfdcd2}
+.time{margin:0;white-space:nowrap;line-height:1.05}
+.time span{font-size:38px;font-weight:600;color:#f0d88a;margin-right:18px}
+.time b{font-size:23vw;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#ffe9a3}
+.secs{position:relative;height:34px;margin:4px 0 22px}
+.secs .needle{height:34px;transition:none}
+.wx{display:flex;align-items:center}
+.wnow{flex:1;min-width:0}
+.wnow b{display:block;font-size:66px;line-height:1.05;font-weight:600}
+.wnow span{display:block;font-size:22px;color:#cfdcd2;margin-top:4px}
+.days{display:flex}
+.days div{width:132px;padding-left:18px;border-left:1px solid #3d5a50;font-size:19px;line-height:1.5}
+.days b{color:#f0d88a}
+.wmsg{font-size:16px;color:#a9bdb2;margin:12px 0 0}
+.night .bar{background:#0a211d;border-top-color:#3d5a50}
+.night .now span{color:#cfdcd2}.night .now span.err{color:#ffab9c}
+.night #pp[disabled]{background:#3d5a50}
 .empty{font-size:19px;line-height:1.6;padding:30px 8px}
 
 .bar{position:fixed;left:0;right:0;bottom:0;background:#f7faf7;border-top:3px solid #0f2e29}
@@ -68,16 +88,27 @@ h2{font-size:19px;margin:26px 0 4px}
 .now span.err{color:#b32c17}
 #pp{flex:none;width:132px;height:68px;border-radius:34px;background:#d8371f;color:#fff;text-align:center;font-size:21px;font-weight:700}
 #pp[disabled]{background:#9fb0a7}
-@media (max-width:640px){.th{width:112px;height:63px}.cell{width:100%}.bar .wrap{height:96px}#pp{width:96px;height:60px}.now b{font-size:19px}.now span{font-size:15px}}
+@media (max-width:640px){.head button{padding:10px 11px;margin-left:2px;font-size:17px}h1{font-size:16px}.date{font-size:22px}.time span{font-size:22px;margin-right:8px}.wx{display:block}.days{margin-top:18px}.days div{flex:1;width:auto;padding-left:10px;font-size:16px}.th{width:112px;height:63px}.cell{width:100%}.bar .wrap{height:96px}#pp{width:96px;height:60px}.now b{font-size:19px}.now span{font-size:15px}}
+@media (min-width:1080px){.time b{font-size:250px}}
 @media (prefers-reduced-motion:reduce){.needle{transition:none}}
 </style>
 </head>
 <body>
 <div class="dial"><div class="wrap">
-  <div class="head"><h1>세계 라디오</h1><button type="button" id="vRadio">라디오</button><button type="button" id="vYt">유튜브</button></div>
+  <div class="head"><h1>세계 라디오</h1><button type="button" id="vRadio">라디오</button><button type="button" id="vYt">유튜브</button><button type="button" id="vClock">시계</button></div>
   <div class="scroll" id="scroll"><div class="band" id="band"></div></div>
 </div></div>
 <div class="wrap" id="radio"><div class="list" id="list"></div></div>
+<div class="wrap hide" id="clock">
+  <p class="date" id="cDate"></p>
+  <p class="time"><span id="cAm"></span><b id="cTime"></b></p>
+  <div class="secs"><div class="ticks"></div><div class="needle" id="cSec"></div></div>
+  <div class="wx hide" id="wx">
+    <div class="wnow"><b id="wT"></b><span id="wD"></span></div>
+    <div class="days" id="wDays"></div>
+  </div>
+  <p class="wmsg" id="wMsg"></p>
+</div>
 <div class="wrap hide" id="yt">
   <form class="row" id="fs" action="#"><input id="q" type="search" placeholder="유튜브에서 찾기" aria-label="유튜브에서 찾기" autocorrect="off"><button type="submit" class="act">찾기</button></form>
   <h2>바로 찾기</h2><div id="chips"></div>
@@ -219,7 +250,7 @@ document.addEventListener('keydown',function(e){if(e.keyCode===9)document.docume
 window.addEventListener('resize',marks);
 /* ---- 유튜브: 구형 사파리에서는 앱 안 재생이 안 되어 유튜브 사이트로 넘긴다 ---- */
 var CHIPS=['한국 뉴스 생방송','7080 가요','클래식 음악','찬양','세계 여행','요리'];   /* 바로 찾기 낱말 */
-var YT='https://m.youtube.com/',view=get('view','radio')==='yt'?'yt':'radio',mine=get('yt',[]);
+var YT='https://m.youtube.com/',VIEWS={radio:'vRadio',yt:'vYt',clock:'vClock'},view=VIEWS[get('view','radio')]?get('view','radio'):'radio',mine=get('yt',[]);
 function leave(u){if(want)stop();location.href=u}
 function find(w){leave(YT+'results?search_query='+encodeURIComponent(w))}
 function trim(x){return (x||'').replace(/^\s+|\s+$/g,'')}
@@ -232,10 +263,11 @@ function parse(x){
   return null;
 }
 function drawView(){
-  var y=view==='yt';
-  $('vYt').setAttribute('aria-pressed',y?'true':'false');$('vRadio').setAttribute('aria-pressed',y?'false':'true');
-  $('yt').className='wrap'+(y?'':' hide');$('radio').className='wrap'+(y?' hide':'');$('scroll').className='scroll'+(y?' hide':'');
-  if(!y)marks();
+  var k,on;
+  for(k in VIEWS){on=k===view;$(VIEWS[k]).setAttribute('aria-pressed',on?'true':'false');$(k).className='wrap'+(on?'':' hide')}
+  $('scroll').className='scroll'+(view==='radio'?'':' hide');document.body.className=view==='clock'?'night':'';
+  if(view==='radio')marks();
+  if(view==='clock'){tick();weather()}
   bar();
 }
 function go(v){view=v;set('view',v);drawView();window.scrollTo(0,0)}
@@ -251,7 +283,7 @@ function drawMine(){
     d.appendChild(b);d.appendChild(x);c.appendChild(d);L.appendChild(c)});
 }
 CHIPS.forEach(function(w){var b=el('button','',w);b.onclick=function(){find(w)};$('chips').appendChild(b)});
-$('vRadio').onclick=function(){go('radio')};$('vYt').onclick=function(){go('yt')};
+$('vRadio').onclick=function(){go('radio')};$('vYt').onclick=function(){go('yt')};$('vClock').onclick=function(){go('clock')};
 $('fs').onsubmit=function(e){e.preventDefault();var w=trim($('q').value);if(w)find(w)};
 $('addOpen').onclick=function(){$('fa').className='';$('addOpen').className='act2 hide';$('an').focus()};
 $('fa').onsubmit=function(e){
@@ -260,6 +292,50 @@ $('fa').onsubmit=function(e){
   o.n=n||(o.v?'이름 없는 영상':decodeURIComponent(o.u.split('/').pop()));
   mine.push(o);set('yt',mine);$('an').value=$('au2').value=$('am').textContent='';$('fa').className='hide';$('addOpen').className='act2';drawMine();
 };
+/* ---- 시계와 날씨 (날씨 자료: open-meteo.com) ---- */
+var PLACE={n:'Colonia, NJ',lat:40.57,lon:-74.30,tz:'America/New_York'};   /* 다른 곳이면 여기를 바꾼다 */
+var WD=['일','월','화','수','목','금','토'],wx=get('wx',null),wBusy=false,wTry=0,shown='';
+function two(x){return x<10?'0'+x:''+x}
+function tick(){
+  if(view!=='clock')return;
+  var d=new Date(),h=d.getHours(),t=(h%12||12)+':'+two(d.getMinutes());
+  $('cSec').style.left=(d.getSeconds()/60*100)+'%';
+  var key=d.toDateString()+h+t;if(key!==shown){shown=key;$('cAm').textContent=h<12?'오전':'오후';$('cTime').textContent=t;
+    $('cDate').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 '+WD[d.getDay()]+'요일';weather()}
+}
+function sky(c){
+  if(c===0)return '맑음';if(c<=2)return '구름 조금';if(c===3)return '흐림';if(c<=48)return '안개';if(c<=57)return '이슬비';
+  if(c===66||c===67)return '어는 비';if(c<=65)return '비';if(c<=77)return '눈';if(c<=82)return '소나기';if(c<=86)return '눈';return '천둥번개';
+}
+function drawWx(){
+  var now=new Date(),today=now.getFullYear()+'-'+two(now.getMonth()+1)+'-'+two(now.getDate()),old=!wx||now-wx.t>10800000,d,k,i0,L=$('wDays');
+  i0=wx?wx.d.time.indexOf(today):-1;
+  if(i0<0){$('wx').className='wx hide';$('wMsg').textContent=wBusy?'날씨를 받아오는 중이에요':wTry?'날씨를 받아오지 못했어요. 잠시 뒤 다시 해 볼게요.':'';return}
+  d=wx.d;$('wx').className='wx';
+  $('wT').textContent=Math.round(wx.c.temperature_2m)+'° '+sky(wx.c.weather_code);
+  $('wD').textContent='체감 '+Math.round(wx.c.apparent_temperature)+'° · '+PLACE.n;
+  L.innerHTML='';
+  for(k=i0;k<d.time.length&&k<i0+3;k++){
+    var e=el('div'),p=d.time[k].split('-'),w=new Date(+p[0],p[1]-1,+p[2]).getDay();
+    e.appendChild(el('b','',k===i0?'오늘':k===i0+1?'내일':WD[w]+'요일'));e.appendChild(el('br'));
+    e.appendChild(document.createTextNode(Math.round(d.temperature_2m_max[k])+'° / '+Math.round(d.temperature_2m_min[k])+'°'));e.appendChild(el('br'));
+    e.appendChild(document.createTextNode(sky(d.weather_code[k])));e.appendChild(el('br'));
+    if(d.precipitation_probability_max[k]!=null)e.appendChild(document.createTextNode('비·눈 '+d.precipitation_probability_max[k]+'%'));
+    L.appendChild(e)}
+  var a=new Date(wx.t),h=a.getHours();
+  $('wMsg').textContent=old?(h<12?'오전 ':'오후 ')+(h%12||12)+':'+two(a.getMinutes())+'에 받은 날씨예요':'';
+}
+function weather(){
+  var n=+new Date();drawWx();
+  if(wBusy||(wx&&n-wx.t<1800000)||n-wTry<300000)return;
+  wBusy=true;wTry=n;drawWx();
+  var x=new XMLHttpRequest(),end=function(){if(wBusy){wBusy=false;drawWx()}};
+  x.open('GET','https://api.open-meteo.com/v1/forecast?latitude='+PLACE.lat+'&longitude='+PLACE.lon+'&current=temperature_2m,apparent_temperature,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&forecast_days=4&timezone='+encodeURIComponent(PLACE.tz));
+  x.timeout=20000;
+  x.onload=function(){try{var j=JSON.parse(x.responseText);if(x.status===200&&j.current&&j.daily){wx={t:+new Date(),c:j.current,d:j.daily};set('wx',wx)}}catch(e){}end()};
+  x.onerror=x.ontimeout=end;x.send();
+}
+setInterval(tick,1000);
 drawMine();drawView();
 if(!TABS.some(function(t){return t.k===tab}))tab='kr';
 drawBand();drawList();bar();if(cur)state('듣기를 누르면 지난번 방송이 나와요');
