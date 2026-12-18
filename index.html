@@ -22,8 +22,12 @@ button:focus{outline:none}
 
 /* 다이얼: 옛 라디오 유리판처럼 나라 이름이 눈금 위에 적혀 있다 */
 .dial{background:#0f2e29;color:#f0d88a}
-.dial .wrap{padding-top:18px}
-h1{font-size:19px;font-weight:600;margin:0 0 8px;color:#cfdcd2}
+.dial .wrap{padding-top:10px}
+.head{display:flex;align-items:center;padding-bottom:10px}
+h1{flex:1;font-size:19px;font-weight:600;margin:0;color:#cfdcd2}
+.head button{font-size:19px;font-weight:700;color:#cfdcd2;padding:10px 18px;margin-left:8px;border-radius:6px}
+.head button[aria-pressed=true]{background:#f0d88a;color:#0f2e29}
+.hide{display:none!important}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .band{position:relative;display:flex;min-width:700px}
 .band button{flex:1 1 0;text-align:center;padding:12px 2px 30px;font-size:20px;font-weight:600;color:#b9a869;white-space:nowrap}
@@ -44,6 +48,16 @@ h1{font-size:19px;font-weight:600;margin:0 0 8px;color:#cfdcd2}
 .star{flex:none;width:60px;text-align:center;font-size:30px;line-height:1;color:#8da198;align-self:flex-start;padding:15px 0 20px}
 .star[aria-pressed=true]{color:#d8371f}
 .on .star[aria-pressed=true]{color:#ffd45e}
+.row{display:flex;padding-top:20px}
+#yt input{flex:1;min-width:0;width:100%;font:inherit;font-size:20px;padding:15px 16px;border:2px solid #8da198;border-radius:6px;background:#fff;color:#15241f;-webkit-appearance:none}
+.act{flex:none;background:#0f2e29;color:#ffe9a3;font-size:20px;font-weight:700;padding:16px 26px;border-radius:6px;margin-left:10px}
+#fa{max-width:640px;padding-bottom:20px}#fa .act{margin:16px 0 0}
+#yt label{display:block;font-size:17px;margin:16px 0 6px}
+h2{font-size:19px;margin:26px 0 4px}
+#chips button,.act2{background:#f7faf7;font-size:19px;font-weight:600;padding:15px 20px;border-radius:6px;margin:10px 10px 0 0}
+#mine{padding-top:10px}
+.th{flex:none;width:168px;height:94px;margin:14px 0 14px 14px;background:#0f2e29 center/cover no-repeat;border-radius:4px}
+.del{flex:none;padding:16px;font-size:16px;color:#48635a;align-self:flex-start}
 .empty{font-size:19px;line-height:1.6;padding:30px 8px}
 
 .bar{position:fixed;left:0;right:0;bottom:0;background:#f7faf7;border-top:3px solid #0f2e29}
@@ -54,17 +68,29 @@ h1{font-size:19px;font-weight:600;margin:0 0 8px;color:#cfdcd2}
 .now span.err{color:#b32c17}
 #pp{flex:none;width:132px;height:68px;border-radius:34px;background:#d8371f;color:#fff;text-align:center;font-size:21px;font-weight:700}
 #pp[disabled]{background:#9fb0a7}
-@media (max-width:640px){.cell{width:100%}.bar .wrap{height:96px}#pp{width:96px;height:60px}.now b{font-size:19px}.now span{font-size:15px}}
+@media (max-width:640px){.th{width:112px;height:63px}.cell{width:100%}.bar .wrap{height:96px}#pp{width:96px;height:60px}.now b{font-size:19px}.now span{font-size:15px}}
 @media (prefers-reduced-motion:reduce){.needle{transition:none}}
 </style>
 </head>
 <body>
 <div class="dial"><div class="wrap">
-  <h1>세계 라디오</h1>
+  <div class="head"><h1>세계 라디오</h1><button type="button" id="vRadio">라디오</button><button type="button" id="vYt">유튜브</button></div>
   <div class="scroll" id="scroll"><div class="band" id="band"></div></div>
 </div></div>
-<div class="wrap"><div class="list" id="list"></div></div>
-<div class="bar"><div class="wrap">
+<div class="wrap" id="radio"><div class="list" id="list"></div></div>
+<div class="wrap hide" id="yt">
+  <form class="row" id="fs" action="#"><input id="q" type="search" placeholder="유튜브에서 찾기" aria-label="유튜브에서 찾기" autocorrect="off"><button type="submit" class="act">찾기</button></form>
+  <h2>바로 찾기</h2><div id="chips"></div>
+  <h2>내 영상과 채널</h2><div class="list" id="mine"></div>
+  <button type="button" class="act2" id="addOpen">영상이나 채널 추가</button>
+  <form id="fa" class="hide" action="#">
+    <label for="an">이름</label><input id="an" type="text" placeholder="예: 아침 뉴스">
+    <label for="au2">유튜브 주소</label><input id="au2" type="text" autocapitalize="off" autocorrect="off" placeholder="https://youtu.be/...">
+    <p class="bad" id="am" aria-live="polite"></p>
+    <button type="submit" class="act">저장</button>
+  </form>
+</div>
+<div class="bar" id="bar"><div class="wrap">
   <div class="now"><b id="nowName">방송을 골라 주세요</b><span id="nowState" aria-live="polite">방송 이름을 누르면 바로 나와요</span></div>
   <button id="pp" type="button" disabled>듣기</button>
 </div></div>
@@ -163,6 +189,7 @@ function state(t,err){$('nowState').textContent=t;$('nowState').className=err?'e
 function bar(){
   var p=$('pp');p.disabled=!cur;p.textContent=want?'끄기':'듣기';
   if(cur)$('nowName').textContent=byId[cur].d[1];
+  $('bar').className='bar'+(view==='yt'&&!want?' hide':'');
   document.title=(want&&cur?byId[cur].d[1]+' - ':'')+'세계 라디오';
 }
 function arm(ms){clearTimeout(timer);var s=seq;timer=setTimeout(function(){if(want&&s===seq)again()},ms)}
@@ -190,6 +217,50 @@ au.addEventListener('pause',function(){if(want&&!au.ended&&!au.error){var s=seq;
 $('pp').onclick=function(){if(!cur)return;if(want)stop();else play(cur)};
 document.addEventListener('keydown',function(e){if(e.keyCode===9)document.documentElement.className='kbd'});
 window.addEventListener('resize',marks);
+/* ---- 유튜브: 구형 사파리에서는 앱 안 재생이 안 되어 유튜브 사이트로 넘긴다 ---- */
+var CHIPS=['한국 뉴스 생방송','7080 가요','클래식 음악','찬양','세계 여행','요리'];   /* 바로 찾기 낱말 */
+var YT='https://m.youtube.com/',view=get('view','radio')==='yt'?'yt':'radio',mine=get('yt',[]);
+function leave(u){if(want)stop();location.href=u}
+function find(w){leave(YT+'results?search_query='+encodeURIComponent(w))}
+function trim(x){return (x||'').replace(/^\s+|\s+$/g,'')}
+function parse(x){
+  x=trim(x);var m;
+  if(!/(^|[\/.])(youtube\.com|youtu\.be)\//i.test(x))return null;
+  if((m=/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/.exec(x)))return {u:YT+'watch?v='+m[1],v:m[1]};
+  if((m=/[?&]list=([A-Za-z0-9_-]+)/.exec(x)))return {u:YT+'playlist?list='+m[1]};
+  if((m=/youtube\.com\/(@[^\/?#\s]+|(?:channel|c|user)\/[^\/?#\s]+)/i.exec(x)))return {u:YT+m[1]};
+  return null;
+}
+function drawView(){
+  var y=view==='yt';
+  $('vYt').setAttribute('aria-pressed',y?'true':'false');$('vRadio').setAttribute('aria-pressed',y?'false':'true');
+  $('yt').className='wrap'+(y?'':' hide');$('radio').className='wrap'+(y?' hide':'');$('scroll').className='scroll'+(y?' hide':'');
+  if(!y)marks();
+  bar();
+}
+function go(v){view=v;set('view',v);drawView();window.scrollTo(0,0)}
+function drawMine(){
+  var L=$('mine');L.innerHTML='';
+  if(!mine.length){L.appendChild(el('div','empty','자주 보는 영상이나 채널을 추가하면 여기에 큰 버튼으로 나와요.'));return}
+  mine.forEach(function(o,i){
+    var c=el('div','cell'),d=el('div','card'),b=el('button','go'),x=el('button','del','지우기'),t;
+    if(o.v){t=el('div','th');t.style.backgroundImage='url(https://i.ytimg.com/vi/'+o.v+'/mqdefault.jpg)';t.onclick=function(){leave(o.u)};d.appendChild(t)}
+    b.appendChild(el('span','nm',o.n));b.appendChild(el('span','sub',o.v?'영상':o.u.indexOf('list=')>0?'재생목록':'채널'));
+    b.onclick=function(){leave(o.u)};x.setAttribute('aria-label',o.n+' 지우기');
+    x.onclick=function(){if(confirm(o.n+'\n목록에서 지울까요?')){mine.splice(i,1);set('yt',mine);drawMine()}};
+    d.appendChild(b);d.appendChild(x);c.appendChild(d);L.appendChild(c)});
+}
+CHIPS.forEach(function(w){var b=el('button','',w);b.onclick=function(){find(w)};$('chips').appendChild(b)});
+$('vRadio').onclick=function(){go('radio')};$('vYt').onclick=function(){go('yt')};
+$('fs').onsubmit=function(e){e.preventDefault();var w=trim($('q').value);if(w)find(w)};
+$('addOpen').onclick=function(){$('fa').className='';$('addOpen').className='act2 hide';$('an').focus()};
+$('fa').onsubmit=function(e){
+  e.preventDefault();var o=parse($('au2').value),n=trim($('an').value);
+  if(!o){$('am').textContent='유튜브 주소가 아니에요. 영상이나 채널의 공유 버튼에서 복사한 주소를 넣어 주세요.';return}
+  o.n=n||(o.v?'이름 없는 영상':decodeURIComponent(o.u.split('/').pop()));
+  mine.push(o);set('yt',mine);$('an').value=$('au2').value=$('am').textContent='';$('fa').className='hide';$('addOpen').className='act2';drawMine();
+};
+drawMine();drawView();
 if(!TABS.some(function(t){return t.k===tab}))tab='kr';
 drawBand();drawList();bar();if(cur)state('듣기를 누르면 지난번 방송이 나와요');
 })();
