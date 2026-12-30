@@ -68,10 +68,16 @@ h1{flex:1;margin:0;font-size:21px;font-weight:700;color:#fff1da;text-shadow:0 1p
 .star path{fill:none;stroke:#6f766d;stroke-width:1.7;stroke-linejoin:round}
 .on .star path{stroke:#7a4b08}
 .star[aria-pressed=true] path{fill:#a83a12;stroke:#a83a12}
-.mv{flex:none;width:58px;display:flex;align-items:center;justify-content:center}
-.mv path{fill:#3d4640}.mv:disabled path{fill:#b9beb5}.mv:active path{fill:#a83a12}
+.keys{position:relative}
+.key{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative}
+.key.lift{z-index:3;-webkit-transform:scale(1.02);transform:scale(1.02);box-shadow:0 14px 22px rgba(24,9,0,.6),0 4px 0 #a3a79d;background:#fff;background:linear-gradient(#ffffff,#eceee9)}
+.dragging .key{-webkit-transition:none;transition:none}
+.del2{flex:none;align-self:center;height:40px;margin-right:12px;padding:0 14px;border-radius:4px;font-size:16px;font-weight:700;color:#fff;background:#a83a12}
+.del2:active{background:#7d2a0b}
 .key.edit{background:#f4efe4;background:linear-gradient(#f8f4ea,#e9e1d0)}
-.ordb{flex:none;align-self:flex-end;height:42px;margin:3px 2px 2px;padding:0 18px;border-radius:4px;font-size:16px;font-weight:700;color:#fff1da;background:rgba(23,16,11,.55);text-shadow:0 1px 1px rgba(0,0,0,.6)}
+.orow{flex:none;display:flex;align-items:center;margin:3px 2px 2px}
+.hint{flex:1;min-width:0;font-size:15px;color:#fff1da;text-shadow:0 1px 2px rgba(30,12,2,.85)}
+.ordb{flex:none;height:42px;margin-left:8px;padding:0 18px;border-radius:4px;font-size:16px;font-weight:700;color:#fff1da;background:rgba(23,16,11,.55);text-shadow:0 1px 1px rgba(0,0,0,.6)}
 .ordb.on{background:#ffc561;color:#231a14;text-shadow:none}
 .empty{font-size:20px;line-height:1.6;color:#fff1da;text-shadow:0 1px 2px rgba(30,12,2,.8);margin:18px 6px}
 
@@ -184,7 +190,7 @@ h2{margin:15px 4px 8px;font-size:20px;color:#fff1da;text-shadow:0 1px 2px rgba(3
 </head>
 <body>
 <div class="set">
-  <div class="top"><h1>세계 라디오 <small id="ver">v1.7</small></h1><button type="button" id="vRadio">라디오</button><button type="button" id="vYt">유튜브</button><button type="button" id="vClock">시계</button><button type="button" id="vPhoto">사진</button></div>
+  <div class="top"><h1>세계 라디오 <small id="ver">v1.8</small></h1><button type="button" id="vRadio">라디오</button><button type="button" id="vYt">유튜브</button><button type="button" id="vClock">시계</button><button type="button" id="vPhoto">사진</button></div>
   <div class="face" id="radio">
     <div class="left">
       <div class="cloth"></div>
@@ -335,45 +341,103 @@ function marks(){
   for(k=0;k<bs.length;k++){on=bs[k].getAttribute('data-k')===tab;bs[k].setAttribute('aria-pressed',on?'true':'false');
     if(on)$('dot').style.webkitTransform=$('dot').style.transform='rotate('+angle(k)+'deg)'}
 }
-/* 방송 순서: 칸마다 사용자가 정한 순서를 기억한다. 새로 생긴 방송은 끝에 붙는다 */
-var ORD=get('ord',{}),editing=false,UP='M12 6l8 10H4z',DOWN='M12 18L4 8h16z';
+/* 방송 순서와 지우기: 칸마다 순서와 지운 방송을 기억한다. 새로 생긴 방송은 끝에 붙는다 */
+var ORD=get('ord',{}),HID=get('hid',{}),editing=false,drag=null,noClick=0;
+function base(k){for(var i=0;i<DATA.length;i++)if(DATA[i].k===k)return DATA[i].s.map(function(s){return s[0]});return []}
 function ids(k){
   if(k==='fav')return fav.slice();
-  var base=[],i,out=[],o=ORD[k]||[];
-  for(i=0;i<DATA.length;i++)if(DATA[i].k===k)base=DATA[i].s.map(function(s){return s[0]});
-  o.forEach(function(x){if(base.indexOf(x)>=0&&out.indexOf(x)<0)out.push(x)});
-  base.forEach(function(x){if(out.indexOf(x)<0)out.push(x)});
-  return out;
+  var b=base(k),out=[],o=ORD[k]||[],h=HID[k]||[];
+  o.forEach(function(x){if(b.indexOf(x)>=0&&out.indexOf(x)<0)out.push(x)});
+  b.forEach(function(x){if(out.indexOf(x)<0)out.push(x)});
+  return out.filter(function(x){return h.indexOf(x)<0});
 }
-function move(k,i,d){
-  var a=ids(k),j=i+d,t;if(j<0||j>=a.length)return;
-  t=a[i];a[i]=a[j];a[j]=t;
-  if(k==='fav'){fav=a;set('fav',fav)}else{ORD[k]=a;set('ord',ORD)}
+function saveOrder(k,a){
+  if(k==='fav'){fav=a;set('fav',fav);return}
+  var h=HID[k]||[],all=a.concat(base(k).filter(function(x){return a.indexOf(x)<0&&h.indexOf(x)>=0}));
+  ORD[k]=all;set('ord',ORD);
+}
+function hide(k,id){
+  if(k==='fav'){fav.splice(fav.indexOf(id),1);set('fav',fav)}
+  else{saveOrder(k,ids(k));(HID[k]=HID[k]||[]).push(id);set('hid',HID)}
+  if(id===cur&&want)stop();
   drawList();
-  var b=$('list').getElementsByClassName('key')[j];if(b&&b.scrollIntoView&&b.getBoundingClientRect){var R=b.getBoundingClientRect(),L=$('list').getBoundingClientRect();if(R.top<L.top||R.bottom>L.bottom)b.scrollIntoView(false)}
 }
+/* 꾹 누르면 건반이 들려서 손가락을 따라 움직인다 */
+function kPt(e){var t=e.touches?e.touches[0]||e.changedTouches[0]:e;return {x:t.clientX,y:t.clientY}}
+function kSc(){return $('list').scrollTop+(window.pageYOffset||0)}
+function kPress(e,key){
+  if(drag||(e.button&&e.button!==0))return;
+  var p=kPt(e);drag={key:key,x0:p.x,y0:p.y,y:p.y,on:false};
+  drag.t=setTimeout(function(){
+    if(!drag||drag.key!==key)return;
+    drag.on=true;drag.top0=key.offsetTop;drag.sc0=kSc();key.className+=' lift';$('list').className='keys dragging';
+    drag.iv=setInterval(kEdge,40);
+  },450);
+}
+function kPlace(){
+  var d=drag,k=d.key,ty,pr,nx,L=$('list');
+  for(var n=0;n<30;n++){
+    ty=(d.y-d.y0)+(kSc()-d.sc0)-(k.offsetTop-d.top0);
+    pr=k.previousSibling;nx=k.nextSibling;
+    if(pr&&pr.className.indexOf('key')===0&&k.offsetTop+ty<pr.offsetTop+pr.offsetHeight/2)L.insertBefore(k,pr);
+    else if(nx&&nx.className.indexOf('key')===0&&k.offsetTop+ty+k.offsetHeight>nx.offsetTop+nx.offsetHeight/2)L.insertBefore(nx,k);
+    else break;
+  }
+  var ks=L.getElementsByClassName('key'),lo=ks[0].offsetTop-k.offsetTop,hi=ks[ks.length-1].offsetTop+ks[ks.length-1].offsetHeight-k.offsetTop-k.offsetHeight;
+  ty=Math.max(lo,Math.min(hi,ty));   /* 목록 밖으로 끌려 나가지 않게 */
+  k.style.webkitTransform=k.style.transform='translateY('+ty+'px)';
+}
+function kEdge(){
+  if(!drag||!drag.on)return;
+  var L=$('list'),R=L.getBoundingClientRect(),y=drag.y,s=0,top=Math.max(R.top,0),bot=Math.min(R.bottom,window.innerHeight);
+  if(y<top+50&&y<drag.y0-10)s=-12;else if(y>bot-50&&y>drag.y0+10)s=12;   /* 움직이는 쪽으로만 밀어 준다 */
+  if(!s)return;
+  var w0=window.pageYOffset,l0=L.scrollTop;
+  if(L.scrollHeight>L.clientHeight)L.scrollTop+=s;else window.scrollBy(0,s);
+  kPlace();
+}
+function kSlide(e){
+  if(!drag)return;var p=kPt(e);drag.y=p.y;
+  if(!drag.on){if(Math.abs(p.x-drag.x0)>10||Math.abs(p.y-drag.y0)>10){clearTimeout(drag.t);drag=null}return}
+  if(e.preventDefault)e.preventDefault();kPlace();
+}
+function kDrop(){
+  if(!drag)return;var d=drag;drag=null;clearTimeout(d.t);clearInterval(d.iv);
+  if(!d.on)return;
+  noClick=+new Date();
+  var a=[],ks=$('list').children,i;for(i=0;i<ks.length;i++)if(ks[i].getAttribute('data-id'))a.push(ks[i].getAttribute('data-id'));
+  saveOrder(tab,a);drawList();
+}
+document.addEventListener('touchmove',kSlide,{passive:false,capture:false});   /* 끄는 동안 화면이 같이 밀리지 않게 */document.addEventListener('mousemove',kSlide,false);
+document.addEventListener('touchend',kDrop,false);document.addEventListener('touchcancel',kDrop,false);document.addEventListener('mouseup',kDrop,false);
 function drawList(){
-  var L=$('list'),arr=ids(tab),n=arr.length,eb;L.innerHTML='';
-  if(!n){L.appendChild(el('p','empty','아직 즐겨찾기가 없어요. 나라를 고른 뒤 방송 옆의 별을 누르면 여기에 모여요.'));return}
-  arr.forEach(function(id,i){
-    var o=byId[id],d=o.d,on=id===cur&&want,key=el('div','key'+(on?' on':'')+(editing?' edit':'')),go=el('button','go'),t=el('span','t'),st,up,dn,isF=fav.indexOf(id)>=0;
+  var L=$('list'),arr=ids(tab),n=arr.length,row,eb,h=tab==='fav'?[]:HID[tab]||[];L.innerHTML='';L.className='keys';
+  if(!n&&!h.length){L.appendChild(el('p','empty','아직 즐겨찾기가 없어요. 나라를 고른 뒤 방송 옆의 별을 누르면 여기에 모여요.'));return}
+  arr.forEach(function(id){
+    var o=byId[id],d=o.d,on=id===cur&&want,key=el('div','key'+(on?' on':'')+(editing?' edit':'')),go=el('button','go'),t=el('span','t'),st,isF=fav.indexOf(id)>=0;
+    key.setAttribute('data-id',id);
     t.appendChild(el('b','',d[1]));t.appendChild(el('small','',(tab==='fav'?o.c.n+', ':'')+d[2].replace(' · ',', ')));go.appendChild(t);
     go.appendChild(el('span','ds',bad[id]?'방금 연결되지 않았어요. 다시 누르면 한 번 더 해 볼게요.':d[3]));
     go.setAttribute('aria-pressed',on?'true':'false');
-    go.onclick=function(){if(editing)return;if(cur===id&&want)stop();else play(id)};
+    go.onclick=function(){if(editing||+new Date()-noClick<500)return;if(cur===id&&want)stop();else play(id)};
+    key.addEventListener('touchstart',function(e){kPress(e,key)},false);key.addEventListener('mousedown',function(e){kPress(e,key)},false);
+    key.oncontextmenu=function(){return false};
     key.appendChild(go);
     if(editing){
-      up=el('button','mv');up.appendChild(icon(UP,26));up.setAttribute('aria-label',d[1]+' 위로');up.disabled=i===0;up.onclick=function(){move(tab,i,-1)};
-      dn=el('button','mv');dn.appendChild(icon(DOWN,26));dn.setAttribute('aria-label',d[1]+' 아래로');dn.disabled=i===n-1;dn.onclick=function(){move(tab,i,1)};
-      key.appendChild(up);key.appendChild(dn);
+      st=el('button','del2','지우기');st.setAttribute('aria-label',d[1]+(tab==='fav'?' 즐겨찾기에서 빼기':' 지우기'));
+      st.onclick=function(){if(+new Date()-noClick>500)hide(tab,id)};
     }else{
       st=el('button','star');st.appendChild(icon(STAR,28));st.setAttribute('aria-pressed',isF?'true':'false');
       st.setAttribute('aria-label',d[1]+(isF?' 즐겨찾기에서 빼기':' 즐겨찾기에 넣기'));
-      st.onclick=function(){var p=fav.indexOf(id);if(p>=0)fav.splice(p,1);else fav.push(id);set('fav',fav);drawList()};
-      key.appendChild(st);
+      st.onclick=function(){if(+new Date()-noClick<500)return;var p=fav.indexOf(id);if(p>=0)fav.splice(p,1);else fav.push(id);set('fav',fav);drawList()};
     }
-    L.appendChild(key)});
-  if(n>1){eb=el('button','ordb'+(editing?' on':''),editing?'순서 바꾸기 끝':'순서 바꾸기');eb.onclick=function(){editing=!editing;drawList()};L.appendChild(eb)}
+    key.appendChild(st);L.appendChild(key)});
+  row=el('div','orow');
+  row.appendChild(el('span','hint',n>1?'건반을 꾹 누르면 옮길 수 있어요':''));
+  if(editing&&h.length){eb=el('button','ordb','지운 방송 되살리기 ('+h.length+')');eb.onclick=function(){HID[tab]=[];set('hid',HID);drawList()};row.appendChild(eb)}
+  if(n){eb=el('button','ordb'+(editing?' on':''),editing?'편집 끝':'편집');eb.onclick=function(){editing=!editing;drawList()};row.appendChild(eb)}
+  else{row.firstChild.textContent='이 칸의 방송을 모두 지웠어요.';eb=el('button','ordb on','지운 방송 되살리기 ('+h.length+')');eb.onclick=function(){HID[tab]=[];set('hid',HID);editing=false;drawList()};row.appendChild(eb)}
+  L.appendChild(row);
 }
 function state(t,err){$('nowState').textContent=t;$('nowState').className=err?'err':''}
 function bar(){
@@ -500,7 +564,7 @@ function weather(){
 scale($('cTicks'),60,5,0);
 setInterval(tick,1000);
 /* 새 버전 확인: version.json 과 다르면 한 번만 새로 고친다 */
-var APPV='1.7';
+var APPV='1.8';
 function checkVer(){
   var x=new XMLHttpRequest();x.open('GET','version.json?t='+(+new Date()));
   x.onload=function(){try{var v=JSON.parse(x.responseText).v,k='wr.reload.'+v;
