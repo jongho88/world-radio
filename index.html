@@ -232,6 +232,14 @@ h2{margin:15px 4px 8px;font-size:20px;color:#fff1da;text-shadow:0 1px 2px rgba(3
 'use strict';
 /* [id, 이름, 도시·주파수·언어, 설명, 주소]  ← 방송을 더하거나 고칠 때는 여기만 바꾸면 됩니다 */
 var DATA=[
+{k:'shop',n:'가게 음악',s:[
+['s_jazz','Radio Swiss Jazz','스위스 · 말 없이 음악만','잔잔한 재즈와 소울. 광고가 없어서 가게에 가장 무난해요.','https://stream.srg-ssr.ch/m/rsj/mp3_128'],
+['s_pop','Radio Swiss Pop','스위스 · 말 없이 음악만','부드러운 팝송만 이어지는 방송. 광고가 없어요.','https://stream.srg-ssr.ch/m/rsp/mp3_128'],
+['s_classic','Radio Swiss Classic','스위스 · 말 없이 음악만','클래식만 조용히 이어지는 방송. 광고가 없어요.','https://stream.srg-ssr.ch/m/rsc_de/mp3_128'],
+['s_bossa','SomaFM Bossa Beyond','미국 인터넷 · 음악만','보사노바와 라틴 재즈. 카페처럼 편안한 분위기예요.','https://ice4.somafm.com/bossa-128-mp3'],
+['s_lounge','SomaFM Illinois Street Lounge','미국 인터넷 · 음악만','옛날 칵테일 라운지 음악. 가볍고 경쾌해요.','https://ice4.somafm.com/illstreet-128-mp3'],
+['s_lush','SomaFM Lush','미국 인터넷 · 음악만','부드러운 여성 보컬의 차분한 노래.','https://ice4.somafm.com/lush-128-mp3'],
+['s_groove','SomaFM Groove Salad','미국 인터넷 · 음악만','조용한 전자 음악. 은은하게 깔아 두기 좋아요.','https://ice4.somafm.com/groovesalad-128-mp3']]},
 {k:'kr',n:'한국',s:[
 ['cbsm','CBS 음악FM','서울 93.9 · 한국어','가요와 팝을 편안하게 들려주는 음악 방송. 말보다 노래가 많아요.','https://m-aac.cbs.co.kr/mweb_cbs939/_definst_/cbs939.stream/playlist.m3u8'],
 ['cbs','CBS 표준FM','서울 98.1 · 한국어','뉴스와 시사 대담, 기독교 프로그램을 함께 하는 방송.','https://m-aac.cbs.co.kr/mweb_cbs981/_definst_/cbs981.stream/playlist.m3u8'],
@@ -248,6 +256,13 @@ var DATA=[
 ['wbgo','WBGO','뉴저지 뉴어크 88.3 · 영어','뉴저지에서 보내는 재즈 전문 방송.','https://ais-sa8.cdnstream1.com/3629_128.mp3'],
 ['wwoz','WWOZ','뉴올리언스 90.7 · 영어','재즈의 고향 뉴올리언스의 재즈와 블루스.','https://www.wwoz.org/listen/hi'],
 ['kexp','KEXP','시애틀 90.3 · 영어','인디와 록을 중심으로 새 음악을 소개하는 방송.','https://kexp.streamguys1.com/kexp160.aac'],
+['lite','Lite FM','뉴욕 106.7 · 영어','귀에 익은 팝과 발라드를 편안하게 들려주는 방송.','https://stream.revma.ihrhls.com/zc1477'],
+['z100','Z100','뉴욕 100.3 · 영어','요즘 가장 인기 있는 팝송을 트는 방송.','https://stream.revma.ihrhls.com/zc1469'],
+['q104','Q104.3','뉴욕 104.3 · 영어','70~90년대 클래식 록을 들려주는 방송.','https://stream.revma.ihrhls.com/zc1465'],
+['wbls','WBLS','뉴욕 107.5 · 영어','R&B와 소울을 들려주는 방송.','https://playerservices.streamtheworld.com/api/livestream-redirect/WBLSFM.mp3'],
+['power','Power 105.1','뉴욕 105.1 · 영어','힙합과 R&B, 아침 대담 방송.','https://stream.revma.ihrhls.com/zc1481'],
+['hot97','Hot 97','뉴욕 97.1 · 영어','뉴욕의 대표 힙합 방송.','https://playerservices.streamtheworld.com/api/livestream-redirect/WQHTFM.mp3'],
+['wfuv','WFUV','뉴욕 90.7 · 영어','포담 대학교의 공영 방송. 포크와 록, 싱어송라이터 음악.','https://onair.wfuv.org/onair-hi'],
 ['soma','SomaFM Groove Salad','샌프란시스코, 인터넷 · 영어','잔잔한 전자 음악. 일하거나 쉴 때 틀어 놓기 좋아요.','https://ice4.somafm.com/groovesalad-128-mp3']]},
 {k:'jp',n:'일본',s:[
 ['nhk','NHK 월드 라디오 일본','도쿄 · 일본어 등','일본 공영 방송 NHK가 해외로 보내는 방송. 뉴스와 교양.','https://masterpl.hls.nhkworld.jp/hls/r1/live/master.m3u8'],
