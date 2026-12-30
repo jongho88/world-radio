@@ -25,6 +25,7 @@ svg{display:block}
 
 .set{display:flex;flex-direction:column;height:100%;min-height:640px;max-width:1180px;margin:0 auto;padding:0 22px 20px;background:rgba(38,18,6,.16)}
 .top{flex:none;display:flex;align-items:center;height:62px}
+h1 small{font-size:14px;font-weight:500;color:#e8cfa6;margin-left:6px}
 h1{flex:1;margin:0;font-size:21px;font-weight:700;color:#fff1da;text-shadow:0 1px 1px rgba(30,12,2,.7)}
 .top button{height:44px;padding:0 16px;margin-left:4px;font-size:18px;font-weight:700;color:#fff1da;text-shadow:0 1px 1px rgba(30,12,2,.7);border-bottom:3px solid transparent}
 .top button[aria-pressed=true]{border-bottom-color:#ffc561}
@@ -183,7 +184,7 @@ h2{margin:15px 4px 8px;font-size:20px;color:#fff1da;text-shadow:0 1px 2px rgba(3
 </head>
 <body>
 <div class="set">
-  <div class="top"><h1>세계 라디오</h1><button type="button" id="vRadio">라디오</button><button type="button" id="vYt">유튜브</button><button type="button" id="vClock">시계</button><button type="button" id="vPhoto">사진</button></div>
+  <div class="top"><h1>세계 라디오 <small id="ver">v1.7</small></h1><button type="button" id="vRadio">라디오</button><button type="button" id="vYt">유튜브</button><button type="button" id="vClock">시계</button><button type="button" id="vPhoto">사진</button></div>
   <div class="face" id="radio">
     <div class="left">
       <div class="cloth"></div>
@@ -498,6 +499,15 @@ function weather(){
 }
 scale($('cTicks'),60,5,0);
 setInterval(tick,1000);
+/* 새 버전 확인: version.json 과 다르면 한 번만 새로 고친다 */
+var APPV='1.7';
+function checkVer(){
+  var x=new XMLHttpRequest();x.open('GET','version.json?t='+(+new Date()));
+  x.onload=function(){try{var v=JSON.parse(x.responseText).v,k='wr.reload.'+v;
+    if(v&&v!==APPV&&!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');if(want)stop();location.reload(true)}}catch(e){}};
+  x.send();
+}
+checkVer();setInterval(checkVer,1800000);
 /* ---- 사진 액자: 줄인 사진을 이 기기의 IndexedDB 에만 저장한다 ---- */
 var PMAX=50,GAPS=[10,30,60,300],pIds=null,pAt=-1,pGap=get('gap',30),pRun=true,pDue=0,pTop='pa',pEditOn=false,pBusy=false,pTouch=0,pSeq=0,pDb=null;
 if(GAPS.indexOf(pGap)<0)pGap=30;
